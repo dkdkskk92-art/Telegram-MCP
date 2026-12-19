@@ -91,12 +91,12 @@ async def models(message: Message, ai: AIClient) -> None:
         if not available:
             await message.answer("OmniRoute пока не вернул список моделей.")
             return
-        text = "<b>Доступные модели</b>\n" + "\n".join(
-            f"• <code>{html.escape(name)}</code>" for name in available[:80]
+        text = "Доступные модели\n" + "\n".join(
+            f"• {name}" for name in available[:80]
         )
         if len(available) > 80:
             text += f"\n…и ещё {len(available) - 80}."
-        text += "\n\nЧтобы выбрать модель, отправь: <code>/model_set имя-модели</code>"
+        text += "\n\nЧтобы выбрать модель, отправь: /model_set имя-модели"
         await send_long(message, text)
     except Exception:
         log.exception("Could not fetch model catalog")
@@ -148,12 +148,15 @@ async def chat(message: Message, db: Database, ai: AIClient) -> None:
         model = await db.get_model(user_id, settings.default_model)
         answer = await ai.reply(context, model)
         await db.add_message(user_id, "assistant", answer)
-        await status.delete()
         await send_long(message, answer)
+        await status.delete()
     except Exception:
         log.exception("AI request failed for user %s", user_id)
-        await status.edit_text(
-            "Не удалось получить ответ от ИИ. Проверь, что OmniRoute запущен, "
-            "у него подключён хотя бы один провайдер и API-ключ действителен. "
-            "Попробуй ещё раз немного позже."
-        )
+        try:
+            await status.edit_text(
+                "Не удалось получить ответ от ИИ. Проверь, что OmniRoute запущен, "
+                "у него подключён хотя бы один провайдер и API-ключ действителен. "
+                "Попробуй ещё раз немного позже."
+            )
+        except Exception:
+            log.exception("Could not update the temporary status message")
