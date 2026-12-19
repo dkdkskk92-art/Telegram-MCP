@@ -1,48 +1,37 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
 
 
 @dataclass(frozen=True)
 class Settings:
-    api_id: int
-    api_hash: str
-    session: str
-    access_token: str
-    send_allowlist: frozenset[int]
-    host: str
-    port: int
-
-
-def load_settings() -> Settings:
-    names = ("TELEGRAM_API_ID", "TELEGRAM_API_HASH", "TELEGRAM_SESSION", "MCP_ACCESS_TOKEN")
-    missing = [name for name in names if not os.getenv(name)]
-    if missing:
-        raise RuntimeError("Missing environment variables: " + ", ".join(missing))
-
-    try:
-        api_id = int(os.environ["TELEGRAM_API_ID"])
-        port = int(os.getenv("PORT", "8000"))
-        allowlist = frozenset(
-            int(value.strip())
-            for value in os.getenv("TELEGRAM_SEND_ALLOWLIST", "").split(",")
-            if value.strip()
-        )
-    except ValueError as exc:
-        raise RuntimeError("API ID, PORT and allowlist entries must be integers") from exc
-
-    if api_id <= 0 or not 1 <= port <= 65535:
-        raise RuntimeError("Invalid API ID or PORT")
-
-    token = os.environ["MCP_ACCESS_TOKEN"]
-    if len(token) < 32:
-        raise RuntimeError("MCP_ACCESS_TOKEN must be at least 32 characters")
-
-    return Settings(
-        api_id=api_id,
-        api_hash=os.environ["TELEGRAM_API_HASH"],
-        session=os.environ["TELEGRAM_SESSION"],
-        access_token=token,
-        send_allowlist=allowlist,
-        host=os.getenv("HOST", "0.0.0.0"),
-        port=port,
+    bot_token: str = os.getenv("BOT_TOKEN", "").strip()
+    admin_ids: frozenset[int] = frozenset(
+        int(item.strip()) for item in os.getenv("ADMIN_IDS", "").split(",")
+        if item.strip().isdigit()
     )
+    omniroute_base_url: str = os.getenv(
+        "OMNIROUTE_BASE_URL", "http://127.0.0.1:20128/v1"
+    ).strip().rstrip("/")
+    omniroute_api_key: str = os.getenv("OMNIROUTE_API_KEY", "").strip()
+    default_model: str = os.getenv("DEFAULT_MODEL", "auto").strip() or "auto"
+    database_path: str = os.getenv("DATABASE_PATH", "data/amina.sqlite3").strip()
+    context_messages: int = max(2, min(_int_env("CONTEXT_MESSAGES", 20), 60))
+    max_reply_chars: int = max(500, min(_int_env("MAX_REPLY_CHARS", 3900), 4000))
+    request_timeout: int = max(15, min(_int_env("REQUEST_TIMEOUT", 90), 240))
+    log_level: str = os.getenv("LOG_LEVEL", "INFO")
+
+
+settings = Settings()
+Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)

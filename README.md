@@ -1,70 +1,69 @@
-# Telegram-MCP
+# Амина — Telegram AI
 
-A self-hosted MCP server for your own Telegram user account, using Telethon.
+Новый проект для существующего Telegram-бота **@AminaSuperAi**. Проект написан на Python, использует aiogram 3, SQLite и OpenAI-compatible API OmniRoute.
 
-## Included tools
+## Что уже реализовано
 
-- `get_dialogs`: list recent chats.
-- `get_contacts`: list saved contacts.
-- `get_messages`: read recent messages from one dialog.
-- `search_messages`: search within one dialog.
-- `get_user_info`: retrieve basic user profile details.
-- `send_message`: requires explicit `confirm=true` and a numeric destination ID in `TELEGRAM_SEND_ALLOWLIST`.
+- Telegram long polling через Bot API (не авторизация в личном аккаунте).
+- Диалог с ИИ через OmniRoute `/v1/chat/completions`.
+- Модель `auto` по умолчанию: выбор маршрута и fallback выполняет OmniRoute.
+- Персональная история сообщений в SQLite с ограниченным контекстом.
+- Выбор модели пользователем через `/models` и `/model_set`.
+- Команды `/start`, `/help`, `/new`, `/forget`, `/model`, `/models`, `/model_set`; владелец может вызвать `/stats`.
+- Защита конфигурации: секреты задаются переменными окружения и не хранятся в Git.
 
-The HTTP MCP endpoint is protected by a bearer token. The Telegram session is supplied only through host secrets and is never committed.
+Это первый рабочий фундамент, а не заявление о готовности всех будущих функций. Обработка изображений, документов и голосовых сообщений, долговременные факты памяти, веб-поиск и генерация изображений добавляются отдельными проверяемыми этапами.
 
-## Security
+## Требования
 
-- Keep this repository **Private**.
-- Never commit or share `TELEGRAM_SESSION`, API credentials, `.session` files, login codes, or 2FA passwords.
-- Generate the Telethon StringSession on your own trusted computer and paste it directly into Bothost's secret settings.
-- Keep `TELEGRAM_SEND_ALLOWLIST` empty until you have verified the numeric peer IDs you intend to message.
-- Secret Chats are not supported.
-- This is a user-account client; use only your own account and comply with Telegram's terms.
+- Python 3.12+
+- Telegram Bot Token существующего бота из @BotFather
+- Доступный OmniRoute endpoint и API key
+- Хотя бы один подключённый в OmniRoute провайдер с разрешённой моделью
 
-## Environment variables
+## Настройка
 
-| Name | Required | Description |
-|---|---:|---|
-| `TELEGRAM_API_ID` | yes | API ID from https://my.telegram.org |
-| `TELEGRAM_API_HASH` | yes | API hash from https://my.telegram.org |
-| `TELEGRAM_SESSION` | yes | Telethon StringSession (host secret only) |
-| `MCP_ACCESS_TOKEN` | yes | Random bearer token, at least 32 characters |
-| `TELEGRAM_SEND_ALLOWLIST` | no | Comma-separated numeric Telegram peer IDs; empty disables sending |
-| `HOST` | no | Defaults to `0.0.0.0` |
-| `PORT` | no | Defaults to `8000` |
-
-## Create the session locally
-
-Install dependencies, then run the helper from a trusted computer:
+1. Скопируй `.env.example` в `.env`.
+2. Укажи `BOT_TOKEN` существующего бота `@AminaSuperAi`.
+3. Укажи `OMNIROUTE_BASE_URL` — адрес OmniRoute с завершающим `/v1`.
+4. Укажи `OMNIROUTE_API_KEY` — ключ из раздела API Keys в панели OmniRoute.
+5. При необходимости укажи свой Telegram numeric ID в `ADMIN_IDS`.
+6. Запусти:
 
 ```bash
-python -m venv .venv
-# activate the virtual environment
 pip install -r requirements.txt
-TELEGRAM_API_ID=YOUR_ID TELEGRAM_API_HASH=YOUR_HASH python scripts/create_session.py
+python -m app
 ```
 
-The helper prompts for your phone number and Telegram login code in the local terminal. It prints a StringSession once. Copy it directly into Bothost's `TELEGRAM_SESSION` secret. Do not paste it into ChatGPT or GitHub.
+По умолчанию модель — `auto`. OmniRoute использует доступные подключения и собственную логику маршрутизации. Для выбора конкретной модели используй `/models`, затем `/model_set provider/model`.
 
-## Run
+## Запуск в Docker
 
 ```bash
-uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8000}
+docker build -t amina-ai .
+docker run -d --name amina-ai --restart unless-stopped \
+  --env-file .env \
+  -v amina-data:/app/data \
+  amina-ai
 ```
 
-- MCP Streamable HTTP endpoint: `/mcp`
-- Health endpoint: `/health` (does not expose credentials or Telegram data)
-- MCP authorization header: `Authorization: Bearer <MCP_ACCESS_TOKEN>`
+Том `/app/data` обязателен для сохранения SQLite между перезапусками. Не запускай несколько polling-копий одного Telegram-бота одновременно: Telegram вернёт конфликт getUpdates.
 
-## Bothost
+## OmniRoute
 
-Create a separate Python web application connected to this repository. Add the environment variables as secrets in Bothost and use this start command:
+OmniRoute — отдельный AI gateway, а не библиотека, встроенная в этот репозиторий. Для локального экземпляра стандартный API root обычно `http://localhost:20128/v1`; для удалённого экземпляра используй его защищённый HTTPS URL. В панели OmniRoute создай API key и подключи провайдеры. Провайдеры могут требовать собственные аккаунты, ключи, подтверждение или платёжные данные.
+
+`auto` не означает гарантированный безлимитный бесплатный ИИ. Бесплатные квоты, доступность моделей и условия задают сторонние провайдеры и они могут меняться. Не публикуй OmniRoute API key и не открывай панель/endpoint без защиты.
+
+Документация: https://github.com/cheaper-inference/OmniRoute
+
+## Хранение данных и приватность
+
+История хранится в локальном файле SQLite `data/amina.sqlite3`. Текст текущего контекста отправляется выбранному AI-провайдеру через OmniRoute для генерации ответа. Не отправляй боту пароли, платёжные данные и другую секретную информацию. Для удаления истории используй `/forget`.
+
+## Проверки
 
 ```bash
-uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8000}
+python -m unittest discover -s tests -v
+python -m compileall -q app tests
 ```
-
-Do not upload a session file to GitHub. Verify the host's persistent storage and secret settings before deployment.
-
-This is an initial scaffold; test read-only tools first. Sending remains disabled until an explicit numeric allowlist is configured.
