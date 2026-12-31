@@ -107,7 +107,7 @@ class Database:
                        (user_id, stars_amount, msg_amount, telegram_charge_id,
                         provider_charge_id, created_at)
                        VALUES (%s,%s,0,%s,%s,%s)
-                       ON CONFLICT (telegram_charge_id) DO NOTHING
+                       ON CONFLICT DO NOTHING
                        RETURNING id""",
                     (
                         user_id, stars, charge_id, provider_charge_id or "",
