@@ -115,7 +115,9 @@ async def issue_invoice(
 
 @dp.message(CommandStart())
 async def start(message: Message):
-    await asyncio.to_thread(ensure_user, message.from_user)
+    if not await asyncio.to_thread(ensure_user, message.from_user):
+        await message.answer("Сначала запусти основного бота: https://t.me/AminaGame")
+        return
     await message.answer(
         "✨ <b>Амина | payments</b>\n\n"
         "Здесь можно безопасно купить Telegram Stars-покупки для "
@@ -181,7 +183,9 @@ async def buy_msg_callback(callback: CallbackQuery):
         await callback.answer("Такого пакета нет.", show_alert=True)
         return
     amount, _, bonus = package
-    await asyncio.to_thread(ensure_user, callback.from_user)
+    if not await asyncio.to_thread(ensure_user, callback.from_user):
+        await callback.answer("Сначала запусти основного бота @AminaGame.", show_alert=True)
+        return
     try:
         await issue_invoice(
             callback.message.chat.id, callback.from_user.id, "msg", stars, stars,
@@ -307,7 +311,9 @@ async def successful_payment(message: Message):
         await message.answer(f"Платёж получен, но не прошёл проверку. Напиши в поддержку: {html.escape(SUPPORT_URL)}")
         return
 
-    await asyncio.to_thread(ensure_user, user)
+    if not await asyncio.to_thread(ensure_user, user):
+        await message.answer("Сначала запусти основного бота @AminaGame, чтобы связать аккаунт.")
+        return
     result = await asyncio.to_thread(
         process_star_payment,
         user.id,
