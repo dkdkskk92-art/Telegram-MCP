@@ -29,22 +29,19 @@ def pool() -> ConnectionPool:
     return _pool
 
 
-def ensure_user(user) -> None:
-    """Обновляет профиль в общей таблице users или создаёт минимальную запись."""
+def ensure_user(user) -> bool:
+    """Обновляет только существующий аккаунт основного бота; не создаёт неполные записи."""
     now = datetime.now().isoformat()
     with pool().connection() as conn:
         with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM users WHERE user_id = %s", (user.id,))
+            if cur.fetchone() is None:
+                return False
             cur.execute(
-                """
-                INSERT INTO users (user_id, username, full_name, msg_count, last_activity)
-                VALUES (%s, %s, %s, 0, %s)
-                ON CONFLICT (user_id) DO UPDATE SET
-                    username = EXCLUDED.username,
-                    full_name = EXCLUDED.full_name,
-                    last_activity = EXCLUDED.last_activity
-                """,
-                (user.id, user.username, user.full_name, now),
+                "UPDATE users SET username = %s, full_name = %s, last_activity = %s WHERE user_id = %s",
+                (user.username, user.full_name, now, user.id),
             )
+            return True
 
 
 def _vip_active(cur, user_id: int, now: datetime | None = None) -> bool:
