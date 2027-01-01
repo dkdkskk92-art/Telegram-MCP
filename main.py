@@ -130,13 +130,17 @@ async def start(message: Message):
 
 @dp.message(Command("buymsg"))
 async def buymsg_command(message: Message):
-    await asyncio.to_thread(ensure_user, message.from_user)
+    if not await asyncio.to_thread(ensure_user, message.from_user):
+        await message.answer("Сначала запусти основного бота: https://t.me/AminaGame")
+        return
     await message.answer("⭐ <b>Выбери пакет msg:</b>", parse_mode="HTML", reply_markup=msg_menu())
 
 
 @dp.message(Command("buyvip"))
 async def buyvip_command(message: Message):
-    await asyncio.to_thread(ensure_user, message.from_user)
+    if not await asyncio.to_thread(ensure_user, message.from_user):
+        await message.answer("Сначала запусти основного бота: https://t.me/AminaGame")
+        return
     await issue_invoice(
         message.chat.id, message.from_user.id, "vip", VIP_DAYS, VIP_STARS,
         "VIP на 7 дней", "Активация VIP на 7 дней в Амина | Sky Diamond",
@@ -145,7 +149,9 @@ async def buyvip_command(message: Message):
 
 @dp.message(Command("buycase"))
 async def buycase_command(message: Message):
-    await asyncio.to_thread(ensure_user, message.from_user)
+    if not await asyncio.to_thread(ensure_user, message.from_user):
+        await message.answer("Сначала запусти основного бота: https://t.me/AminaGame")
+        return
     status = await asyncio.to_thread(get_lcase_status, message.from_user.id)
     if not status["available"]:
         await message.answer(f"⏳ Легендарный кейс будет доступен через {status['remaining']}.")
@@ -200,7 +206,9 @@ async def buy_msg_callback(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "buy_vip")
 async def buy_vip_callback(callback: CallbackQuery):
-    await asyncio.to_thread(ensure_user, callback.from_user)
+    if not await asyncio.to_thread(ensure_user, callback.from_user):
+        await callback.answer("Сначала запусти основного бота @AminaGame.", show_alert=True)
+        return
     try:
         await issue_invoice(
             callback.message.chat.id, callback.from_user.id, "vip", VIP_DAYS, VIP_STARS,
@@ -215,7 +223,9 @@ async def buy_vip_callback(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "buy_lcase")
 async def buy_lcase_callback(callback: CallbackQuery):
-    await asyncio.to_thread(ensure_user, callback.from_user)
+    if not await asyncio.to_thread(ensure_user, callback.from_user):
+        await callback.answer("Сначала запусти основного бота @AminaGame.", show_alert=True)
+        return
     status = await asyncio.to_thread(get_lcase_status, callback.from_user.id)
     if not status["available"]:
         await callback.answer(f"Кейс будет доступен через {status['remaining']}.", show_alert=True)
