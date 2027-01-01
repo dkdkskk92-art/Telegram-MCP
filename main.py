@@ -113,11 +113,28 @@ async def start(message: Message):
     if not await asyncio.to_thread(ensure_user, message.from_user):
         await message.answer("Сначала запусти основного бота: https://t.me/AminaGame")
         return
+
+    # Deep link из Mini App и основного бота: t.me/AminaPaymentsGame?start=AminaPayments
+    start_payload = (message.text or "").partition(" ")[2].strip()
+    if start_payload == "AminaPayments":
+        log.info("Пользователь %s перешёл из Амина | Sky Diamond по deep link AminaPayments",
+                 message.from_user.id)
+        greeting = (
+            "✨ <b>Ты перешёл из «Амина | Sky Diamond»!</b>\n\n"
+            "Теперь все покупки за Telegram Stars находятся здесь. "
+            "Выбери, что хочешь приобрести — награда поступит на твой аккаунт "
+            "в общей базе данных основного бота."
+        )
+    else:
+        greeting = (
+            "✨ <b>Амина | payments</b>\n\n"
+            "Здесь можно безопасно купить Telegram Stars-покупки для "
+            "«Амина | Sky Diamond». Все награды поступают на твой аккаунт "
+            "в общей базе данных."
+        )
+
     await message.answer(
-        "✨ <b>Амина | payments</b>\n\n"
-        "Здесь можно безопасно купить Telegram Stars-покупки для "
-        "«Амина | Sky Diamond». Все награды поступают на твой аккаунт "
-        "в общей базе данных.\n\nВыбери покупку:",
+        greeting + "\n\nВыбери покупку:",
         parse_mode="HTML",
         reply_markup=main_menu(),
     )
