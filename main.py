@@ -69,17 +69,12 @@ def main_menu() -> InlineKeyboardMarkup:
 
 
 def msg_menu() -> InlineKeyboardMarkup:
-    rows, row = [], []
+    rows = []
     for amount, stars, bonus in BUY_PACKAGES:
         label = f"{short_num(amount)} msg — {stars} ⭐"
         if bonus:
             label += f" (+{bonus}%)"
-        row.append(InlineKeyboardButton(text=label, callback_data=f"msg_{stars}"))
-        if len(row) == 2:
-            rows.append(row)
-            row = []
-    if row:
-        rows.append(row)
+        rows.append([InlineKeyboardButton(text=label, callback_data=f"msg_{stars}")])
     rows.append([InlineKeyboardButton(text="◀️ Назад", callback_data="menu_home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
